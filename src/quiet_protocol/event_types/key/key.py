@@ -70,9 +70,6 @@ def create_key(ctx, params):
     signature = sign_event(event, peer_private_key)
     event['signature'] = signature.hex()
     
-    # Compute event ID
-    event['id'] = compute_event_id(event)
-    
     # Validate the event we just created
     if validator(ctx, event):
         event['due_ms'] = event['created_at_ms']
@@ -88,7 +85,7 @@ def validator(ctx, event):
         return False
     
     # Check required fields (ephemeral_key_id is optional)
-    required_fields = ['id', 'group_id', 'recipient_peer_id', 'sealed_key', 
+    required_fields = ['type', 'group_id', 'recipient_peer_id', 'sealed_key', 
                       'created_at_ms', 'peer_id', 'signature']
     for field in required_fields:
         if field not in event:
@@ -103,8 +100,11 @@ def validator(ctx, event):
     except Exception:
         return False
     
+    # Compute event ID for storage
+    event_id = compute_event_id(event)
+    
     # Store the key event first (even if we can't decrypt it yet)
-    ctx.db.setdefault('keys', {})[event['id']] = {
+    ctx.db.setdefault('keys', {})[event_id] = {
         'group_id': event['group_id'],
         'recipient_peer_id': event['recipient_peer_id'],
         'sealed_key': event['sealed_key'],
@@ -112,7 +112,7 @@ def validator(ctx, event):
         'created_at_ms': event['created_at_ms']
     }
     if 'ephemeral_key_id' in event:
-        ctx.db['keys'][event['id']]['ephemeral_key_id'] = event['ephemeral_key_id']
+        ctx.db['keys'][event_id]['ephemeral_key_id'] = event['ephemeral_key_id']
     
     # Now try to decrypt if this key is for us
     if 'peer_keypair' in ctx.db:

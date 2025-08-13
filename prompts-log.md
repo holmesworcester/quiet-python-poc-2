@@ -74,3 +74,21 @@ if something is not possible in our json tests directly it will usually be      
   exaxctly why, which then the runner relays to us in the failure? please add 
   lots of observability to the runner with tests, and add useful error messages 
   with complete state to any handler giving us trouble especially validators.
+
+    we can do this on all command failures not just validators. and validators are 
+  just a command
+
+  wait we should use full registry not minimal registry. use registry directly 
+  right?
+
+  you should be able to get the output of a proper invite event by adding that    │
+│   to the tests and running the test runner on that handler. we don't need to use  │
+│   test functions for this. just use the actual commands. 
+
+  what's if isinstance for? please explain (add to todos, don't interrupt)  
+
+│ > wait you're putting the event's own id in the event? why are you doing that? how do you expect that to work? don't do that ever ever, remember.
+
+> it is not added to the event either because that changes the hash, right? it can only be added to the projection db state around the event in the process of validating the event.                                                                                                        │
+
+a note to myself: it might be best to include required fields with lengths in handler.json once i stabilize this so I can check easily. then runner can test if any events have any more or less than the required fields. 

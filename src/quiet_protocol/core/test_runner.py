@@ -5,6 +5,7 @@ import json
 import traceback
 from typing import Any, Dict, List, Tuple, Optional
 from .utils import tick, MockUdpTransport
+from .command_utils import CommandResult
 
 
 class TestError:
@@ -242,19 +243,40 @@ def run_single_test(test: Dict, handler) -> Tuple[bool, Optional[TestError]]:
                 
                 try:
                     result = command_func(ctx, params)
-                    if result and isinstance(result, dict):
-                        # Add to outgoing events if it's an event
-                        ctx.db.setdefault('outgoing_events', []).append(result)
                     
-                    # Log command return value for use in subsequent tests
-                    if result is not None:
-                        print(f"\n✨ Command '{command_name}' returned:")
-                        if isinstance(result, dict):
-                            # Pretty print dict results
-                            import json
-                            print(json.dumps(result, indent=2))
-                        else:
-                            print(f"  {result}")
+                    # Handle CommandResult objects
+                    if isinstance(result, CommandResult):
+                        if result.success and result.value:
+                            # Add to outgoing events if it's an event
+                            if isinstance(result.value, dict):
+                                ctx.db.setdefault('outgoing_events', []).append(result.value)
+                            
+                            # Log command return value
+                            print(f"\n✨ Command '{command_name}' returned:")
+                            if isinstance(result.value, dict):
+                                print(json.dumps(result.value, indent=2))
+                            else:
+                                print(f"  {result.value}")
+                        elif not result.success:
+                            # Command failed - show error details
+                            print(f"\n❌ Command '{command_name}' failed:")
+                            print(f"  Error: {result.error}")
+                            if result.details:
+                                print(f"  Details: {json.dumps(result.details, indent=4)}")
+                    else:
+                        # Handle legacy return values
+                        if result and isinstance(result, dict):
+                            # Add to outgoing events if it's an event
+                            ctx.db.setdefault('outgoing_events', []).append(result)
+                        
+                        # Log command return value for use in subsequent tests
+                        if result is not None:
+                            print(f"\n✨ Command '{command_name}' returned:")
+                            if isinstance(result, dict):
+                                # Pretty print dict results
+                                print(json.dumps(result, indent=2))
+                            else:
+                                print(f"  {result}")
                 except Exception as e:
                     # Check if this was an expected exception
                     if 'raises' in then:
@@ -315,6 +337,11 @@ def run_single_test(test: Dict, handler) -> Tuple[bool, Optional[TestError]]:
                 error.details["actual_final_state"] = expected_db
                 error.details["expected_final_state"] = then['db_updated']
                 error.details["tick_history"] = permutation_results[0]["tick_history"]
+                
+                # Add validation errors if any
+                if hasattr(ctx, 'validation_errors') and ctx.validation_errors:
+                    error.details["validation_errors"] = ctx.validation_errors
+                    
                 return False, error
         
         # Check for unexpected exceptions

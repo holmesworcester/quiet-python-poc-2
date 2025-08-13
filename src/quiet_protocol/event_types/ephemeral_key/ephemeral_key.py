@@ -43,11 +43,11 @@ def create_ephemeral_key(ctx, params):
     signature = sign_event(event, private_key)
     event['signature'] = signature.hex()
     
-    # Compute event ID
-    event['id'] = compute_event_id(event)
+    # Compute event ID for local storage only
+    event_id = compute_event_id(event)
     
     # Store the private key locally (not sent over network)
-    ctx.db.setdefault('my_ephemeral_keys', {})[event['id']] = {
+    ctx.db.setdefault('my_ephemeral_keys', {})[event_id] = {
         'private_key': ephemeral_private.hex(),
         'expires_at_ms': expires_at_ms,
         'used': False
@@ -62,7 +62,7 @@ def create_ephemeral_key(ctx, params):
 def validator(ctx, event):
     """Validate and project ephemeral key event."""
     # Verify required fields
-    required = ['type', 'id', 'group_id', 'ephemeral_public', 'ttl_ms', 
+    required = ['type', 'group_id', 'ephemeral_public', 'ttl_ms', 
                 'expires_at_ms', 'created_at_ms', 'peer_id', 'signature']
     for field in required:
         if field not in event:

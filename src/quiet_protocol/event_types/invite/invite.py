@@ -5,6 +5,9 @@ from quiet_protocol.core.crypto import (
     generate_keypair, sign_event, verify_signature, compute_event_id,
     spake2_generate_x_and_X
 )
+from quiet_protocol.core.command_utils import (
+    CommandResult, command_error, command_success, check_required_fields
+)
 
 
 def create_invite(ctx, params):
@@ -42,53 +45,74 @@ def create_invite(ctx, params):
     signature = sign_event(event, peer_private_key)
     event['signature'] = signature.hex()
     
-    # Compute event ID
-    event['id'] = compute_event_id(event)
+    # Compute event ID for local storage only
+    event_id = compute_event_id(event)
     
     # Store invite data locally (including secret x and password)
     if 'local_invites' not in ctx.db:
         ctx.db['local_invites'] = {}
     
-    ctx.db['local_invites'][event['id']] = {
+    ctx.db['local_invites'][event_id] = {
         'x': x.hex(),  # SPAKE2 private value
         'password': invite_password.hex(),  # To share out-of-band
         'uses': 0
     }
     
     # Validate before returning
-    if validator(ctx, event):
+    validation_result = validator(ctx, event)
+    if validation_result.success if isinstance(validation_result, CommandResult) else validation_result:
         # Add transport metadata
         event['due_ms'] = event['created_at_ms']
-        return event
+        return command_success(event, password=invite_password.hex())
     else:
-        raise ValueError("Failed to create valid invite event")
+        if isinstance(validation_result, CommandResult):
+            return command_error("Failed to create valid invite event", validation_error=validation_result.to_dict())
+        else:
+            return command_error("Failed to create valid invite event")
 
 
 def validator(ctx, event):
     """Validate and project invite event."""
     # Basic validation
     if event.get('type') != 'invite':
-        return False
+        return command_error("Invalid event type", expected="invite", got=event.get('type'))
     
-    required_fields = ['id', 'network_id', 'invite_public_key', 'max_uses', 
+    required_fields = ['type', 'network_id', 'invite_public_key', 'max_uses', 
                       'ttl_ms', 'created_at_ms', 'peer_id', 'signature']
-    for field in required_fields:
-        if field not in event:
-            return False
+    field_check = check_required_fields(event, required_fields)
+    if field_check:
+        return field_check
     
     # Verify signature
     try:
         peer_public_key = bytes.fromhex(event['peer_id'])
         signature = bytes.fromhex(event['signature'])
         if not verify_signature(event, signature, peer_public_key):
-            return False
-    except Exception:
-        return False
+            return command_error(
+                "Invalid signature",
+                peer_id=event['peer_id'],
+                signature=event['signature'][:16] + "...",
+                event_id=event.get('id')
+            )
+    except Exception as e:
+        return command_error(
+            "Signature verification failed",
+            exception=str(e),
+            peer_id=event.get('peer_id'),
+            signature_length=len(event.get('signature', ''))
+        )
     
     # Check TTL hasn't expired
     current_time = ctx.time_ms or int(time.time() * 1000)
-    if event['created_at_ms'] + event['ttl_ms'] < current_time:
-        return False  # Invite expired
+    expire_time = event['created_at_ms'] + event['ttl_ms']
+    if expire_time < current_time:
+        return command_error(
+            "Invite expired",
+            created_at_ms=event['created_at_ms'],
+            ttl_ms=event['ttl_ms'],
+            expire_time=expire_time,
+            current_time=current_time
+        )
     
     # Project to invites table
     if 'invites' not in ctx.db:
@@ -106,4 +130,4 @@ def validator(ctx, event):
         'peer_id': event['peer_id']
     }
     
-    return True
+    return command_success()

@@ -1,0 +1,33 @@
+{
+  "commands": [],
+  "validator_command": "validator",
+  "jobs": [],
+  "dependencies": [],
+  "tests": [
+    {
+      "label": "generate_invite_for_test",
+      "given": {
+        "db_state": {
+          "invites": {},
+          "outgoing_events": []
+        },
+        "command_name": "createInvite",
+        "params": {
+          "network_id": "test_network_789",
+          "max_uses": 5,
+          "ttl_ms": 3600000
+        },
+        "time_ms": 1000
+      },
+      "then": {
+        "db_updated": {
+          "outgoing_events": [
+            {
+              "type": "invite"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

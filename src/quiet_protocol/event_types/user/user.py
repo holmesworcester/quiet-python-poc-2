@@ -4,6 +4,9 @@ from quiet_protocol.core.crypto import (
     generate_keypair, sign_event, verify_signature, compute_event_id,
     spake2_generate_x_and_X, spake2_compute_shared_key
 )
+from quiet_protocol.core.command_utils import (
+    CommandResult, command_error, command_success
+)
 
 
 def join_with_invite(ctx, params):
@@ -39,9 +42,6 @@ def join_with_invite(ctx, params):
     signature = sign_event(event, peer_private_key)
     event['signature'] = signature.hex()
     
-    # Compute event ID
-    event['id'] = compute_event_id(event)
-    
     # Store PAKE data locally to complete handshake later
     if 'pending_pake' not in ctx.db:
         ctx.db['pending_pake'] = {}
@@ -53,12 +53,15 @@ def join_with_invite(ctx, params):
     }
     
     # Validate before returning
-    if validator(ctx, event):
+    validation_result = validator(ctx, event)
+    if validation_result:
         # Add transport metadata
         event['due_ms'] = event['created_at_ms']
-        return event
+        return command_success(event)
     else:
-        raise ValueError("Failed to create valid user event")
+        return command_error("Failed to create valid user event", 
+                           network_id=params['network_id'],
+                           db_invites=list(ctx.db.get('invites', {}).keys()))
 
 
 def validator(ctx, event):
@@ -67,7 +70,7 @@ def validator(ctx, event):
     if event.get('type') != 'user':
         return False
     
-    required_fields = ['id', 'network_id', 'pake_public_key', 'peer_id', 
+    required_fields = ['type', 'network_id', 'pake_public_key', 'peer_id', 
                       'created_at_ms', 'signature']
     for field in required_fields:
         if field not in event:

@@ -1,5 +1,6 @@
 """Core utilities for the Quiet Protocol framework."""
 import copy
+from .command_utils import CommandResult
 
 
 def tick(now_ms, ctx):
@@ -27,15 +28,35 @@ def tick(now_ms, ctx):
         if handler and hasattr(handler, 'validator_command'):
             validator_func = getattr(handler, handler.validator_command, None)
             if validator_func:
-                is_valid = validator_func(ctx, event)
+                result = validator_func(ctx, event)
+                
+                # Handle both bool and CommandResult return types
+                if isinstance(result, bool):
+                    is_valid = result
+                    validation_error = None
+                elif isinstance(result, CommandResult):
+                    is_valid = result.success
+                    validation_error = result
+                else:
+                    is_valid = False
+                    validation_error = CommandResult(False, f"Invalid validator return type: {type(result)}")
                 
                 # Initialize retry counts if not present
                 if not hasattr(ctx, 'retry_counts'):
                     ctx.retry_counts = {}
                 
+                # Store validation errors for debugging
+                if not hasattr(ctx, 'validation_errors'):
+                    ctx.validation_errors = {}
+                    
                 if not is_valid:
                     event_id = event.get('id', 'anon')
                     ctx.retry_counts[event_id] = ctx.retry_counts.get(event_id, 0) + 1
+                    
+                    # Store the validation error
+                    if validation_error:
+                        ctx.validation_errors[event_id] = validation_error.to_dict()
+                    
                     if 'blocked_events' not in ctx.db:
                         ctx.db['blocked_events'] = []
                     if event not in ctx.db['blocked_events']:
