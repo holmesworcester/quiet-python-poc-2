@@ -1,0 +1,182 @@
+{
+  "commands": [
+    {
+      "name": "createMessage",
+      "params": ["channel_id", "text", "peer_id"],
+      "description": "Create a message event"
+    },
+    {
+      "name": "validator",
+      "params": ["ctx", "event"],
+      "description": "Validate and project message event"
+    }
+  ],
+  "validator_command": "validator",
+  "jobs": [],
+  "dependencies": ["key"],
+  "tests": [
+    {
+      "label": "message_creation",
+      "given": {
+        "db_state": {
+          "messages": [],
+          "channels": {"channel1": {"name": "General"}},
+          "incoming_events": [],
+          "outgoing_events": [],
+          "blocked_events": [],
+          "unblocked_events": [],
+          "valid_events": []
+        },
+        "command_name": "createMessage",
+        "params": {
+          "channel_id": "channel1",
+          "text": "Hello world",
+          "peer_id": "peer1"
+        }
+      },
+      "then": {
+        "db_updated": {
+          "outgoing_events": [
+            {
+              "type": "message",
+              "channel_id": "channel1",
+              "text": "Hello world",
+              "peer_id": "peer1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "message_validation",
+      "given": {
+        "db_state": {
+          "messages": [],
+          "keys": {"key1": {"group_id": "group1", "key_data": "test_key"}},
+          "incoming_events": [
+            {
+              "type": "message",
+              "id": "msg1",
+              "channel_id": "channel1",
+              "text": "Test message",
+              "peer_id": "peer1",
+              "key_id": "key1",
+              "created_at_ms": 1000
+            }
+          ],
+          "valid_events": []
+        }
+      },
+      "then": {
+        "db_updated": {
+          "messages": [
+            {
+              "id": "msg1",
+              "channel_id": "channel1",
+              "text": "Test message",
+              "peer_id": "peer1",
+              "created_at_ms": 1000
+            }
+          ],
+          "valid_events": [
+            {
+              "type": "message",
+              "id": "msg1",
+              "channel_id": "channel1",
+              "text": "Test message",
+              "peer_id": "peer1",
+              "key_id": "key1",
+              "created_at_ms": 1000
+            }
+          ],
+          "incoming_events": []
+        }
+      }
+    },
+    {
+      "label": "message_blocked_missing_key",
+      "given": {
+        "db_state": {
+          "messages": [],
+          "keys": {},
+          "incoming_events": [
+            {
+              "type": "message",
+              "id": "msg2",
+              "channel_id": "channel1",
+              "text": "Blocked message",
+              "peer_id": "peer1",
+              "key_id": "missing_key",
+              "created_at_ms": 2000
+            }
+          ],
+          "blocked_events": [],
+          "valid_events": []
+        }
+      },
+      "then": {
+        "db_updated": {
+          "messages": [],
+          "blocked_events": [
+            {
+              "type": "message",
+              "id": "msg2",
+              "channel_id": "channel1",
+              "text": "Blocked message",
+              "peer_id": "peer1",
+              "key_id": "missing_key",
+              "created_at_ms": 2000
+            }
+          ],
+          "valid_events": [],
+          "incoming_events": []
+        }
+      }
+    },
+    {
+      "label": "message_validation_with_existing_key",
+      "given": {
+        "db_state": {
+          "messages": [],
+          "keys": {
+            "key1": {
+              "group_id": "group1",
+              "key_data": "existing_key_data"
+            }
+          },
+          "incoming_events": [
+            {
+              "type": "message",
+              "id": "msg4",
+              "channel_id": "channel1",
+              "text": "Message with existing key",
+              "peer_id": "peer1",
+              "created_at_ms": 4000
+            }
+          ],
+          "valid_events": []
+        }
+      },
+      "then": {
+        "db_updated": {
+          "messages": [
+            {
+              "id": "msg4",
+              "channel_id": "channel1",
+              "text": "Message with existing key",
+              "peer_id": "peer1",
+              "created_at_ms": 4000
+            }
+          ],
+          "incoming_events": [],
+          "valid_events": [
+            {
+              "type": "message",
+              "id": "msg4"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

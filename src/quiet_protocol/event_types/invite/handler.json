@@ -1,0 +1,90 @@
+{
+  "commands": [
+    {
+      "name": "createInvite",
+      "params": ["network_id", "max_uses", "ttl_ms"],
+      "description": "Create an invite event with PAKE"
+    },
+    {
+      "name": "validator",
+      "params": ["ctx", "event"],
+      "description": "Validate and project invite event"
+    }
+  ],
+  "validator_command": "validator",
+  "jobs": [],
+  "dependencies": [],
+  "tests": [
+    {
+      "label": "invite_creation",
+      "given": {
+        "db_state": {
+          "invites": {},
+          "outgoing_events": []
+        },
+        "command_name": "createInvite",
+        "params": {
+          "network_id": "test_network_123",
+          "max_uses": 10,
+          "ttl_ms": 3600000
+        }
+      },
+      "then": {
+        "db_updated": {
+          "outgoing_events": [
+            {
+              "type": "invite",
+              "network_id": "test_network_123",
+              "max_uses": 10,
+              "ttl_ms": 3600000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "invite_validation_real_crypto",
+      "given": {
+        "db_state": {
+          "invites": {},
+          "incoming_events": [
+            {
+              "type": "invite",
+              "network_id": "test_network_789",
+              "invite_public_key": "76bbb15f5f306d511f270f608e170b57d2179ac96de93430bc017bdab48faf4a",
+              "max_uses": 5,
+              "ttl_ms": 3600000,
+              "created_at_ms": 1000,
+              "peer_id": "a3537a1ba33a3398b4bca446b3af7451d0420de7764121e021043207e6a78694",
+              "signature": "622349ee20ba35ca9ea69a1de1cf31fc64cb82853d64d3a24205b6719e0653bde9c0e44e51b5779d72ac7669b2ae86e4c35b81584053ac7f426a5683eb088301",
+              "id": "9e8c893c5a0bb20e2ca8e9f7b0db6fc8",
+              "due_ms": 1000
+            }
+          ],
+          "valid_events": [],
+          "time_ms": 2000
+        }
+      },
+      "then": {
+        "db_updated": {
+          "invites": {
+            "test_network_789": {
+              "invite_public_key": "76bbb15f5f306d511f270f608e170b57d2179ac96de93430bc017bdab48faf4a",
+              "max_uses": 5,
+              "uses": 0,
+              "ttl_ms": 3600000,
+              "created_at_ms": 1000,
+              "peer_id": "a3537a1ba33a3398b4bca446b3af7451d0420de7764121e021043207e6a78694"
+            }
+          },
+          "incoming_events": [],
+          "valid_events": [
+            {
+              "type": "invite"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

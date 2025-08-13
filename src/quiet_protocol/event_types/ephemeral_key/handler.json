@@ -1,0 +1,84 @@
+{
+  "commands": [
+    {
+      "name": "createEphemeralKey",
+      "params": ["group_id", "ttl_ms"],
+      "description": "Create an ephemeral key for forward secrecy"
+    },
+    {
+      "name": "validator",
+      "params": ["ctx", "event"],
+      "description": "Validate and project ephemeral key event"
+    },
+    {
+      "name": "replenishEphemeralKeys",
+      "params": ["ctx"],
+      "description": "Job to create new ephemeral keys when running low"
+    }
+  ],
+  "validator_command": "validator",
+  "jobs": ["replenishEphemeralKeys"],
+  "dependencies": [],
+  "tests": [
+    {
+      "label": "ephemeral_key_creation",
+      "given": {
+        "db_state": {
+          "peer_keypair": {
+            "private_key": "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+            "public_key": "abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234"
+          },
+          "ephemeral_keys": {},
+          "outgoing_events": []
+        },
+        "command_name": "createEphemeralKey",
+        "params": {
+          "group_id": "test_group",
+          "ttl_ms": 3600000
+        }
+      },
+      "then": {
+        "db_updated": {
+          "outgoing_events": [
+            {
+              "type": "ephemeral_key"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "ephemeral_key_two_peer_flow",
+      "given": {
+        "db_state": {
+          "peer_keypair": {
+            "private_key": "0ba36212d54e26d696b72df7c4b322abe4e1a72f2a29185497be726d325837f4",
+            "public_key": "bc51ae2ecf0722c41496dae1d71799329a6b6234fb7ca6322dcc0c5f87277697"
+          },
+          "ephemeral_keys": {},
+          "outgoing_events": [],
+          "incoming_events": [],
+          "valid_events": []
+        },
+        "command_name": "createEphemeralKey",
+        "params": {
+          "group_id": "test_group",
+          "ttl_ms": 3600000
+        }
+      },
+      "then": {
+        "db_updated": {
+          "outgoing_events": [
+            {
+              "type": "ephemeral_key",
+              "group_id": "test_group",
+              "peer_id": "bc51ae2ecf0722c41496dae1d71799329a6b6234fb7ca6322dcc0c5f87277697"
+            }
+          ],
+          "ephemeral_keys": {},
+          "valid_events": []
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "commands": [
+    {
+      "name": "joinWithInvite",
+      "params": ["network_id", "invite_password", "invite_public_key"],
+      "description": "Join a network using PAKE invite"
+    },
+    {
+      "name": "validator",
+      "params": ["ctx", "event"],
+      "description": "Validate and project user event"
+    }
+  ],
+  "validator_command": "validator",
+  "jobs": [],
+  "dependencies": ["invite"],
+  "tests": [
+    {
+      "label": "user_join",
+      "given": {
+        "db_state": {
+          "peer_keypair": {
+            "private_key": "ee0f5372667e932ae68fa2d64873c1dc873abd27c7d87030d69d11cb5ef6ff2a",
+            "public_key": "31949ac9a24b40e9ccd663020a49aac42c0bbb783d799350e13c02f33f47568f"
+          },
+          "users": {},
+          "invites": {
+            "test_network_789": {
+              "invite_public_key": "76bbb15f5f306d511f270f608e170b57d2179ac96de93430bc017bdab48faf4a",
+              "max_uses": 5,
+              "uses": 0,
+              "ttl_ms": 3600000,
+              "created_at_ms": 1000,
+              "peer_id": "a3537a1ba33a3398b4bca446b3af7451d0420de7764121e021043207e6a78694"
+            }
+          },
+          "outgoing_events": []
+        },
+        "command_name": "joinWithInvite",
+        "params": {
+          "network_id": "test_network_789",
+          "invite_password": "66b76d0319b7cac13c5dea8fc6a070c3fb1d66c2575e50e3f835e16e024a62e9",
+          "invite_public_key": "76bbb15f5f306d511f270f608e170b57d2179ac96de93430bc017bdab48faf4a"
+        }
+      },
+      "then": {
+        "db_updated": {
+          "outgoing_events": [
+            {
+              "type": "user",
+              "network_id": "test_network_789"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "user_validation",
+      "given": {
+        "db_state": {
+          "users": {},
+          "invites": {
+            "test_network_789": {
+              "invite_public_key": "76bbb15f5f306d511f270f608e170b57d2179ac96de93430bc017bdab48faf4a",
+              "max_uses": 5,
+              "uses": 0,
+              "ttl_ms": 3600000,
+              "created_at_ms": 1000,
+              "peer_id": "a3537a1ba33a3398b4bca446b3af7451d0420de7764121e021043207e6a78694"
+            }
+          },
+          "incoming_events": [
+            {
+              "type": "user",
+              "network_id": "test_network_789",
+              "pake_public_key": "0db5d34ec9253cb615b5ebf9fb4bd38ba1dee4d5698400bfab20f02e69c50803",
+              "peer_id": "31949ac9a24b40e9ccd663020a49aac42c0bbb783d799350e13c02f33f47568f",
+              "created_at_ms": 3000,
+              "signature": "0d1c283465e80862f4faaf325318d24ab77760021b40951890e146295a9cda154500ebb33f6512a041cd31b25880033c334439ab059193fbbe38d963c9fa7205",
+              "id": "5dadd04dfb25d9b7a37bb7264cea19a0",
+              "due_ms": 3000
+            }
+          ],
+          "valid_events": [],
+          "time_ms": 4000
+        }
+      },
+      "then": {
+        "db_updated": {
+          "users": {
+            "31949ac9a24b40e9ccd663020a49aac42c0bbb783d799350e13c02f33f47568f": {
+              "network_id": "test_network_789",
+              "joined_at_ms": 3000
+            }
+          },
+          "invites": {
+            "test_network_789": {
+              "uses": 1
+            }
+          },
+          "incoming_events": [],
+          "valid_events": [
+            {
+              "type": "user"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

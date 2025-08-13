@@ -1,0 +1,85 @@
+{
+  "commands": [
+    {
+      "name": "createKey",
+      "params": ["group_id", "peer_id", "key_data"],
+      "description": "Create a key event for sharing symmetric keys"
+    },
+    {
+      "name": "validator",
+      "params": ["ctx", "event"],
+      "description": "Validate and project key event"
+    }
+  ],
+  "validator_command": "validator",
+  "jobs": [],
+  "dependencies": [],
+  "tests": [
+    {
+      "label": "key_creation_and_validation",
+      "given": {
+        "db_state": {
+          "keys": {},
+          "decrypted_keys": {},
+          "incoming_events": [],
+          "outgoing_events": [],
+          "blocked_events": [],
+          "unblocked_events": [],
+          "valid_events": []
+        },
+        "command_name": "createKey",
+        "params": {
+          "group_id": "test_group",
+          "peer_id": "7e72a7af430390e7edfd8169c28857412c548209ce07b5a838fe78e21fd89f2e",
+          "key_data": ""
+        }
+      },
+      "then": {
+        "db_updated": {
+          "keys": {},
+          "decrypted_keys": {},
+          "valid_events": []
+        }
+      }
+    },
+    {
+      "label": "key_creation_with_ephemeral",
+      "given": {
+        "db_state": {
+          "peer_keypair": {
+            "private_key": "934d51335c3888d3e57dfff99ac0910ffd027e4c950ea41156c5923c272ee430",
+            "public_key": "a4c4566c5ec056e9e3d9b42e6141014efb911c86b9122e639f15a12ee19cc7a5"
+          },
+          "ephemeral_keys": {
+            "dummy_eph_id": {
+              "group_id": "test_group",
+              "ephemeral_public": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "peer_id": "bc51ae2ecf0722c41496dae1d71799329a6b6234fb7ca6322dcc0c5f87277697",
+              "ttl_ms": 3600000,
+              "expires_at_ms": 9999999999999,
+              "created_at_ms": 1000
+            }
+          },
+          "keys": {},
+          "outgoing_events": []
+        },
+        "command_name": "createKey",
+        "params": {
+          "group_id": "test_group",
+          "peer_id": "bc51ae2ecf0722c41496dae1d71799329a6b6234fb7ca6322dcc0c5f87277697",
+          "ephemeral_key_id": "dummy_eph_id"
+        }
+      },
+      "then": {
+        "db_updated": {
+          "outgoing_events": [
+            {
+              "type": "key",
+              "ephemeral_key_id": "dummy_eph_id"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

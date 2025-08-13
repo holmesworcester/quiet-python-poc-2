@@ -1,0 +1,138 @@
+{
+  "commands": [
+    {
+      "name": "createAddress",
+      "params": ["peer_id", "ip", "port"],
+      "description": "Create an address event for a peer"
+    },
+    {
+      "name": "validator", 
+      "params": ["ctx", "event"],
+      "description": "Validate and project address event"
+    }
+  ],
+  "validator_command": "validator",
+  "jobs": [],
+  "dependencies": [],
+  "tests": [
+    {
+      "label": "address_creation",
+      "given": {
+        "db_state": {
+          "addresses": {},
+          "incoming_events": [],
+          "outgoing_events": [],
+          "blocked_events": [],
+          "unblocked_events": [],
+          "valid_events": []
+        },
+        "command_name": "createAddress",
+        "params": {
+          "peer_id": "peer1",
+          "ip": "192.168.1.100",
+          "port": 8080
+        }
+      },
+      "then": {
+        "db_updated": {
+          "outgoing_events": [
+            {
+              "type": "address",
+              "peer_id": "peer1",
+              "ip": "192.168.1.100",
+              "port": 8080
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "address_validation",
+      "given": {
+        "db_state": {
+          "addresses": {},
+          "incoming_events": [
+            {
+              "type": "address",
+              "id": "addr1",
+              "peer_id": "peer1",
+              "ip": "192.168.1.100", 
+              "port": 8080,
+              "created_at_ms": 1000
+            }
+          ],
+          "valid_events": []
+        }
+      },
+      "then": {
+        "db_updated": {
+          "addresses": {
+            "peer1": {
+              "ip": "192.168.1.100",
+              "port": 8080,
+              "created_at_ms": 1000
+            }
+          },
+          "valid_events": [
+            {
+              "type": "address",
+              "id": "addr1",
+              "peer_id": "peer1",
+              "ip": "192.168.1.100",
+              "port": 8080,
+              "created_at_ms": 1000
+            }
+          ],
+          "incoming_events": []
+        }
+      }
+    },
+    {
+      "label": "address_update",
+      "given": {
+        "db_state": {
+          "addresses": {
+            "peer1": {
+              "ip": "192.168.1.100",
+              "port": 8080,
+              "created_at_ms": 1000
+            }
+          },
+          "incoming_events": [
+            {
+              "type": "address",
+              "id": "addr2",
+              "peer_id": "peer1",
+              "ip": "192.168.1.101",
+              "port": 8081,
+              "created_at_ms": 2000
+            }
+          ],
+          "valid_events": []
+        }
+      },
+      "then": {
+        "db_updated": {
+          "addresses": {
+            "peer1": {
+              "ip": "192.168.1.101",
+              "port": 8081,
+              "created_at_ms": 2000
+            }
+          },
+          "valid_events": [
+            {
+              "type": "address",
+              "id": "addr2",
+              "peer_id": "peer1",
+              "ip": "192.168.1.101",
+              "port": 8081,
+              "created_at_ms": 2000
+            }
+          ],
+          "incoming_events": []
+        }
+      }
+    }
+  ]
+}
